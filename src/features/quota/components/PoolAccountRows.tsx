@@ -126,7 +126,26 @@ export function PoolAccountRows(props: PoolAccountRowsProps) {
         rank: 1,
       };
     }
-    if (kind === 'five_hour_blocked' || kind === 'cooldown') {
+    const thirdPartyFiveHourBlocked =
+      scope === 'third_party' &&
+      account.quota.thirdPartyFiveHour !== null &&
+      account.quota.thirdPartyFiveHour !== undefined &&
+      (account.quota.thirdPartyFiveHour.used >= 100 ||
+        account.quota.thirdPartyFiveHour.status === 'rejected');
+    if (thirdPartyFiveHourBlocked) {
+      const fiveHourUntil = account.quota.thirdPartyFiveHour?.resetAtMs ?? null;
+      return {
+        account,
+        remaining,
+        tone: 'held',
+        lead: t('quota_management.pool_row_five_hour'),
+        status: fiveHourUntil
+          ? t('quota_management.pool_row_back', { time: when(fiveHourUntil) })
+          : '',
+        rank: 2,
+      };
+    }
+    if ((scope !== 'third_party' && kind === 'five_hour_blocked') || kind === 'cooldown') {
       return {
         account,
         remaining,
@@ -217,7 +236,9 @@ export function PoolAccountRows(props: PoolAccountRowsProps) {
                 aria-label={t(
                   scope === 'fable'
                     ? 'quota_management.pool_row_meter_fable'
-                    : 'quota_management.pool_row_meter',
+                    : scope === 'third_party'
+                      ? 'quota_management.pool_row_meter_third_party'
+                      : 'quota_management.pool_row_meter',
                   { name: label.text }
                 )}
                 aria-valuemin={0}

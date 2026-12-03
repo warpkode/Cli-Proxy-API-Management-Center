@@ -55,7 +55,15 @@ export function latestHistoryById(
     const { t, accounts } = history.samples[index];
     for (const account of accounts) {
       if (latest.has(account.id)) continue;
-      if (!account.weekly && !account.fiveHour && !account.fable) continue;
+      if (
+        !account.weekly &&
+        !account.fiveHour &&
+        !account.fable &&
+        !account.thirdParty &&
+        !account.thirdPartyFiveHour
+      ) {
+        continue;
+      }
       latest.set(account.id, { sample: account, t });
     }
   }
@@ -87,7 +95,9 @@ export function resolveAccountStatus(
   if (file.unavailable === true || status === 'error') {
     return { kind: 'unavailable', untilMs: null };
   }
-  if (!weekly && !fiveHour) return { kind: 'no_data', untilMs: null };
+  if (!weekly && !fiveHour && !quota.thirdParty && !quota.thirdPartyFiveHour) {
+    return { kind: 'no_data', untilMs: null };
+  }
   return { kind: 'available', untilMs: null };
 }
 
@@ -133,7 +143,10 @@ export function buildPoolAccounts(sources: PoolSources, nowMs: number): PoolAcco
 }
 
 export const hasQuotaData = (account: PoolAccount) =>
-  account.quota.weekly !== null || account.quota.fiveHour !== null;
+  account.quota.weekly !== null ||
+  account.quota.fiveHour !== null ||
+  Boolean(account.quota.thirdParty) ||
+  Boolean(account.quota.thirdPartyFiveHour);
 
 /** Weekly quota left: 0 while the account is at its weekly limit, null when unknown. */
 export function weeklyLeft(account: PoolAccount): number | null {
@@ -159,11 +172,12 @@ export function fableAllowanceLeft(account: PoolAccount): number | null {
  * when the account does not report the scope's window. Fable use counts against
  * the weekly limit too, so Fable has the smaller of its allowance and the weekly
  * quota left: an account at its weekly limit has none, whatever its Fable meter says.
+ * Independent groups (`all`, `third_party`) read directly from their own window.
  */
 export function accountRemaining(account: PoolAccount, scope: PoolScope): number | null {
-  if (scope === 'all') {
-    const weekly = account.quota.weekly;
-    return weekly ? Math.max(0, 100 - weekly.used) : null;
+  if (scope !== 'fable') {
+    const window = scopedWindow(account.quota, scope);
+    return window ? Math.max(0, 100 - window.used) : null;
   }
   const allowance = fableAllowanceLeft(account);
   if (allowance === null) return null;
@@ -191,6 +205,9 @@ export function toSimulationAccounts(
     if (scope === 'all') {
       const spend = fableSpend(account);
       return [{ ...base, used: window.used, ...(spend > 0 ? { fableSpend: spend } : {}) }];
+    }
+    if (scope === 'third_party') {
+      return [{ ...base, used: window.used }];
     }
     const capacity = scopeCapacity(scope);
     const ceiling = weeklyLeft(account);

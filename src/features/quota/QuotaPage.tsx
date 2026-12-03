@@ -74,6 +74,9 @@ export function QuotaPage() {
   const [tab, setTab] = useState<QuotaTabId>(stored?.tab ?? 'all');
   const [metric, setMetric] = useState<PoolMetric>(stored?.metric ?? 'remaining');
   const [poolScope, setPoolScope] = useState<PoolScope>(stored?.poolScope ?? 'all');
+  const [antigravityScope, setAntigravityScope] = useState<PoolScope>(
+    stored?.antigravityScope ?? 'all'
+  );
   const [burnWindow, setBurnWindow] = useState<BurnWindowHours>(stored?.burnWindow ?? 3);
   const [futureUsage, setFutureUsage] = useState<FutureUsageMode>(stored?.futureUsage ?? 'same');
   const [showAccounts, setShowAccounts] = useState(stored?.showAccounts ?? true);
@@ -220,6 +223,10 @@ export function QuotaPage() {
     setPoolScope(next);
     writeQuotaUiState({ poolScope: next });
   }, []);
+  const handleAntigravityScopeChange = useCallback((next: PoolScope) => {
+    setAntigravityScope(next);
+    writeQuotaUiState({ antigravityScope: next });
+  }, []);
   const handleBurnWindowChange = useCallback((next: BurnWindowHours) => {
     setBurnWindow(next);
     writeQuotaUiState({ burnWindow: next });
@@ -311,8 +318,12 @@ export function QuotaPage() {
                       metric={metric}
                       burnWindow={burnWindow}
                       futureUsage={futureUsage}
-                      scope={poolScope}
-                      onScopeChange={handlePoolScopeChange}
+                      scope={provider === 'antigravity' ? antigravityScope : poolScope}
+                      onScopeChange={
+                        provider === 'antigravity'
+                          ? handleAntigravityScopeChange
+                          : handlePoolScopeChange
+                      }
                       showAccounts={showAccounts}
                       showEmails={showEmails}
                       resolvedTheme={resolvedTheme}

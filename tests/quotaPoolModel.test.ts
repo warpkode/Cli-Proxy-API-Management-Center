@@ -619,6 +619,9 @@ describe('Fable scope', () => {
     // A fresh account can put half its weekly limit into Fable, no more.
     expect(scopeLeft('fable', 0, 100)).toBe(50);
     expect(scopeLeft('all', 78, null)).toBe(22);
+    // Antigravity's third_party (Claude & GPT) group is an independent 100% weekly limit.
+    expect(scopeCapacity('third_party')).toBe(100);
+    expect(scopeLeft('third_party', 25, 0)).toBe(75);
   });
 
   test('Fable burn is counted in weekly points and needs samples that record it', () => {

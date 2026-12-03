@@ -104,7 +104,7 @@ const fresherFirst = (left: QuotaReading, right: QuotaReading) => {
  */
 export function pickReading(
   readings: readonly QuotaReading[],
-  kind: 'weekly' | 'fiveHour' | 'fable'
+  kind: 'weekly' | 'fiveHour' | 'fable' | 'thirdParty' | 'thirdPartyFiveHour'
 ): QuotaReading | null {
   const withWindow = readings.filter((reading) => (reading[kind] ?? null) !== null);
   const live = withWindow.filter((reading) => reading.source !== 'history').sort(fresherFirst);
@@ -121,12 +121,21 @@ export function resolveAccountQuota(
   const fiveHourReading = pickReading(readings, 'fiveHour');
   // Chosen on its own: the freshest source may not report the Fable window.
   const fableReading = pickReading(readings, 'fable');
-  const primary = weeklyReading ?? fiveHourReading;
+  const thirdPartyReading = pickReading(readings, 'thirdParty');
+  const thirdPartyFiveHourReading = pickReading(readings, 'thirdPartyFiveHour');
+  const primary =
+    weeklyReading ?? fiveHourReading ?? thirdPartyReading ?? thirdPartyFiveHourReading;
   const plan = readings.find((reading) => reading.plan)?.plan;
   return {
     weekly: weeklyReading?.weekly ? rollWindow(weeklyReading.weekly, nowMs) : null,
     fiveHour: fiveHourReading?.fiveHour ? rollWindow(fiveHourReading.fiveHour, nowMs) : null,
     fable: fableReading?.fable ? rollWindow(fableReading.fable, nowMs) : null,
+    ...(thirdPartyReading?.thirdParty
+      ? { thirdParty: rollWindow(thirdPartyReading.thirdParty, nowMs) }
+      : {}),
+    ...(thirdPartyFiveHourReading?.thirdPartyFiveHour
+      ? { thirdPartyFiveHour: rollWindow(thirdPartyFiveHourReading.thirdPartyFiveHour, nowMs) }
+      : {}),
     source: primary?.source ?? null,
     observedAtMs: primary?.observedAtMs ?? null,
     ...(plan ? { plan } : {}),
@@ -303,7 +312,7 @@ export function buildRecordedSeries(
   const previousRemaining = new Map<string, number>();
 
   const weeklyLeftAt = (id: string, atMs: number) => {
-    const window = scope === 'all' ? undefined : weekly.get(id);
+    const window = scope === 'fable' ? weekly.get(id) : undefined;
     return window ? 100 - effectiveUsed(window, atMs) : null;
   };
 

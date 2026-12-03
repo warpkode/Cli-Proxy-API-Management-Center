@@ -6,18 +6,19 @@
  */
 
 /** Providers with a pooled weekly view. */
-export const POOL_PROVIDERS = ['claude', 'codex'] as const;
+export const POOL_PROVIDERS = ['claude', 'antigravity', 'codex'] as const;
 export type PoolProvider = (typeof POOL_PROVIDERS)[number];
 
 export const isPoolProvider = (value: unknown): value is PoolProvider =>
   typeof value === 'string' && (POOL_PROVIDERS as readonly string[]).includes(value);
 
 /**
- * What a pool measures: the whole weekly limit (`all`), or the part of it that
- * can still be spent on Fable (`fable`). Both read in percent of one account's
- * weekly limit, so the Fable figure is never more than the all-models one.
+ * What a pool measures:
+ * - `all`: the primary weekly limit (all models on Claude/Codex; Gemini Models on Antigravity);
+ * - `fable`: Claude's Fable share of the weekly limit (up to 50%, capped by weekly remaining);
+ * - `third_party`: Antigravity's independent Claude & GPT models weekly limit (0..100%).
  */
-export const POOL_SCOPES = ['all', 'fable'] as const;
+export const POOL_SCOPES = ['all', 'fable', 'third_party'] as const;
 export type PoolScope = (typeof POOL_SCOPES)[number];
 
 /**
@@ -39,9 +40,10 @@ export const scopeCapacity = (scope: PoolScope) => 100 * scopeShare(scope);
  * What a scope has left on one account, in percent of its weekly limit. `used`
  * is the scope's own meter (0..100). Fable also draws on the weekly limit, so it
  * has the smaller of its allowance left and `weeklyLeft` (null: unknown).
+ * Independent groups (`all`, `third_party`) read directly as `100 - used`.
  */
 export function scopeLeft(scope: PoolScope, used: number, weeklyLeft: number | null): number {
-  if (scope === 'all') return 100 - used;
+  if (scope !== 'fable') return 100 - used;
   const allowance = FABLE_WEEKLY_SHARE * (100 - used);
   return weeklyLeft === null ? allowance : Math.min(allowance, weeklyLeft);
 }
@@ -49,11 +51,17 @@ export function scopeLeft(scope: PoolScope, used: number, weeklyLeft: number | n
 export const isPoolScope = (value: unknown): value is PoolScope =>
   typeof value === 'string' && (POOL_SCOPES as readonly string[]).includes(value);
 
+const CLAUDE_SCOPES: readonly PoolScope[] = ['all', 'fable'];
+const ANTIGRAVITY_SCOPES: readonly PoolScope[] = ['all', 'third_party'];
 const ALL_ONLY: readonly PoolScope[] = ['all'];
 
-/** Only Claude reports a model-scoped weekly limit next to the account-wide one. */
+/** Scopes a provider's pool card can switch between. */
 export const poolScopesFor = (provider: PoolProvider): readonly PoolScope[] =>
-  provider === 'claude' ? POOL_SCOPES : ALL_ONLY;
+  provider === 'claude'
+    ? CLAUDE_SCOPES
+    : provider === 'antigravity'
+      ? ANTIGRAVITY_SCOPES
+      : ALL_ONLY;
 
 /** Where a reading came from, in preference order. */
 export type QuotaReadingSource = 'seat-pacer' | 'signals' | 'history';
@@ -79,6 +87,9 @@ export interface QuotaReading {
    * use. Other providers never report one.
    */
   fable?: QuotaWindowReading | null;
+  /** Antigravity's independent Claude & GPT weekly and 5-hour windows. */
+  thirdParty?: QuotaWindowReading | null;
+  thirdPartyFiveHour?: QuotaWindowReading | null;
   plan?: string;
 }
 
@@ -97,6 +108,9 @@ export interface ResolvedAccountQuota {
   fiveHour: ResolvedWindow | null;
   /** The Fable meter, from its own freshest reading (see scopeLeft for what is usable). */
   fable?: ResolvedWindow | null;
+  /** Antigravity's independent Claude & GPT weekly and 5-hour windows. */
+  thirdParty?: ResolvedWindow | null;
+  thirdPartyFiveHour?: ResolvedWindow | null;
   /** Source and time of the weekly reading (or the 5-hour one when weekly is absent). */
   source: QuotaReadingSource | null;
   observedAtMs: number | null;
@@ -117,6 +131,9 @@ export interface HistoryAccountSample {
   fiveHour: HistoryWindow | null;
   /** Recorded only once the hub's recorder writes the Fable window. */
   fable?: HistoryWindow | null;
+  /** Antigravity's independent Claude & GPT weekly and 5-hour windows (`w3p`/`f3p`). */
+  thirdParty?: HistoryWindow | null;
+  thirdPartyFiveHour?: HistoryWindow | null;
   seenMs: number | null;
   src?: string;
   plan?: string;
@@ -126,13 +143,23 @@ export interface HistoryAccountSample {
 export const scopedWindow = (
   quota: ResolvedAccountQuota,
   scope: PoolScope
-): ResolvedWindow | null => (scope === 'fable' ? quota.fable : quota.weekly) ?? null;
+): ResolvedWindow | null =>
+  (scope === 'fable'
+    ? quota.fable
+    : scope === 'third_party'
+      ? quota.thirdParty
+      : quota.weekly) ?? null;
 
 /** The meter a scope reads in one recorded sample. */
 export const scopedHistoryWindow = (
   sample: HistoryAccountSample,
   scope: PoolScope
-): HistoryWindow | null => (scope === 'fable' ? sample.fable : sample.weekly) ?? null;
+): HistoryWindow | null =>
+  (scope === 'fable'
+    ? sample.fable
+    : scope === 'third_party'
+      ? sample.thirdParty
+      : sample.weekly) ?? null;
 
 export interface HistorySample {
   t: number;

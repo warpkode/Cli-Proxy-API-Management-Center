@@ -263,6 +263,110 @@ describe('pool scope switch (Fable share of the weekly limit)', () => {
     // The all-model view of the same file is unaffected.
     expect(text(render({ history: weeklyOnly }))).toContain('Burn, last 3h 1.5%/h');
   });
+
+  test('Antigravity pool card shows Gemini and Claude & GPT scopes in its own brand hue', () => {
+    const agHistory = normalizeQuotaHistory({
+      version: 1,
+      interval: 300,
+      updated: Math.floor(NOW / 1000),
+      samples: [
+        {
+          t: Math.floor((NOW - 3 * 3_600_000) / 1000),
+          a: [
+            {
+              id: 'ag1',
+              p: 'antigravity',
+              on: true,
+              w: { used: 3, reset: Math.floor((NOW + 5 * 86_400_000) / 1000) },
+              f: { used: 10, reset: Math.floor((NOW + 3_600_000) / 1000) },
+              w3p: { used: 10, reset: Math.floor((NOW + 6 * 86_400_000) / 1000) },
+              f3p: { used: 0, reset: null },
+              seen: Math.floor((NOW - 3 * 3_600_000) / 1000),
+              src: 'usage',
+              plan: 'ultra',
+            },
+          ],
+        },
+        {
+          t: Math.floor((NOW - 300_000) / 1000),
+          a: [
+            {
+              id: 'ag1',
+              p: 'antigravity',
+              on: true,
+              w: { used: 6, reset: Math.floor((NOW + 5 * 86_400_000) / 1000) },
+              f: { used: 15, reset: Math.floor((NOW + 3_600_000) / 1000) },
+              w3p: { used: 10, reset: Math.floor((NOW + 6 * 86_400_000) / 1000) },
+              f3p: { used: 0, reset: null },
+              seen: Math.floor((NOW - 300_000) / 1000),
+              src: 'usage',
+              plan: 'ultra',
+            },
+          ],
+        },
+      ],
+    }) as QuotaHistory;
+    const agAccounts = buildPoolAccounts(
+      {
+        files: classifyQuotaFiles(
+          normalizeAuthFilesResponse(
+            {
+              observed_at: new Date(NOW).toISOString(),
+              files: [
+                {
+                  name: 'antigravity-foxtrot@example.com.json',
+                  provider: 'antigravity',
+                  auth_index: 'ag1',
+                  email: 'foxtrot@example.com',
+                  status: 'active',
+                  disabled: false,
+                  quota: { signals: {} },
+                },
+              ],
+            },
+            NOW
+          ).files
+        ),
+        seatPacer: null,
+        history: agHistory,
+      },
+      NOW
+    );
+
+    const geminiMarkup = render({
+      provider: 'antigravity',
+      accounts: agAccounts,
+      history: agHistory,
+      onScopeChange: noop,
+      showAccounts: true,
+      showEmails: true,
+    });
+    const geminiPlain = text(geminiMarkup);
+    expect(geminiMarkup).toContain('role="group" aria-label="Weekly limit"');
+    expect(geminiMarkup).toMatch(/aria-pressed="true"[^>]*><span>Gemini<\/span><span[^>]*>94%/);
+    expect(geminiMarkup).toMatch(
+      /aria-pressed="false"[^>]*><span>Claude &amp; GPT<\/span><span[^>]*>90%/
+    );
+    expect(geminiPlain).toContain('94% of 100% Gemini ultra');
+    expect(geminiMarkup).toContain('stroke:var(--brand-antigravity)');
+    expect(geminiPlain).not.toContain('Fable can use up to half');
+
+    const thirdPartyMarkup = render({
+      provider: 'antigravity',
+      accounts: agAccounts,
+      history: agHistory,
+      scope: 'third_party',
+      onScopeChange: noop,
+      showAccounts: true,
+      showEmails: true,
+    });
+    const thirdPartyPlain = text(thirdPartyMarkup);
+    expect(thirdPartyMarkup).toMatch(/aria-pressed="true"[^>]*><span>Claude &amp; GPT</);
+    expect(thirdPartyPlain).toContain('90% of 100% Claude &amp; GPT ultra');
+    expect(thirdPartyMarkup).toContain(
+      'aria-label="foxtrot@example.com Claude &amp; GPT weekly remaining"'
+    );
+  });
 });
 
 describe('pool controls and header static render', () => {

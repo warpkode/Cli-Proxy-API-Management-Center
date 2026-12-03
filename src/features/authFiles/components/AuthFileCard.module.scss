@@ -96,6 +96,11 @@
     color: var(--brand-claude);
   }
 
+  &[data-provider='antigravity'] {
+    background: color-mix(in srgb, var(--brand-antigravity) 16%, transparent);
+    color: var(--brand-antigravity);
+  }
+
   &[data-provider='codex'] {
     background: color-mix(in srgb, var(--brand-codex) 16%, transparent);
     color: var(--brand-codex);

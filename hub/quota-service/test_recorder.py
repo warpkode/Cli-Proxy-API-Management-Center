@@ -42,6 +42,117 @@ class CarryTests(unittest.TestCase):
         plain = [{"t": NOW - 600, "a": [rec("a", NOW - 900, week)]}]
         self.assertNotIn("wf", recorder.carry_forward([rec("a")], plain, NOW)[0])
 
+    def test_carries_antigravity_third_party_windows_when_open(self):
+        week = {"used": 6.0, "reset": NOW + 86400}
+        tp_week = {"used": 0.0, "reset": None}
+        tp_five = {"used": 12.5, "reset": NOW - 10}
+        samples = [{"t": NOW - 600, "a": [
+            {"id": "ag1", "p": "antigravity", "on": True, "w": week, "f": None,
+             "w3p": tp_week, "f3p": tp_five, "seen": NOW - 900, "src": "usage", "plan": "ultra"}
+        ]}]
+        out = recorder.carry_forward(
+            [{"id": "ag1", "p": "antigravity", "on": True, "w": None, "f": None, "seen": None, "src": "usage"}],
+            samples,
+            NOW,
+        )[0]
+        self.assertEqual((out["src"], out["w"], out["w3p"], out["plan"]), ("carry", week, tp_week, "ultra"))
+        self.assertNotIn("f3p", out)
+
+
+class AntigravityParsingTests(unittest.TestCase):
+    def test_extracts_project_id_from_direct_metadata_and_attributes(self):
+        self.assertEqual(recorder.antigravity_project_id({"project_id": " aicode-consumers "}), "aicode-consumers")
+        self.assertEqual(recorder.antigravity_project_id({"metadata": {"projectId": "proj-meta"}}), "proj-meta")
+        self.assertEqual(
+            recorder.antigravity_project_id({"attributes": {"gemini_virtual_project": "proj-virt"}}),
+            "proj-virt",
+        )
+        self.assertIsNone(recorder.antigravity_project_id({}))
+
+    def test_parses_gemini_and_third_party_quota_groups(self):
+        payload = {
+            "groups": [
+                {
+                    "displayName": "Gemini Models",
+                    "buckets": [
+                        {
+                            "bucketId": "gemini-weekly",
+                            "displayName": "Weekly Limit Remaining",
+                            "window": "weekly",
+                            "resetTime": "2026-12-08T14:05:28Z",
+                            "remainingFraction": 0.9396836,
+                        },
+                        {
+                            "bucketId": "gemini-5h",
+                            "displayName": "Five Hour Limit Remaining",
+                            "window": "5h",
+                            "resetTime": "2026-12-02T23:54:36Z",
+                            "remainingFraction": 0.8505681,
+                        },
+                    ],
+                },
+                {
+                    "displayName": "Claude and GPT models",
+                    "buckets": [
+                        {
+                            "bucketId": "3p-weekly",
+                            "displayName": "Weekly Limit Remaining",
+                            "window": "weekly",
+                            "remainingFraction": 1,
+                        },
+                        {
+                            "bucketId": "3p-5h",
+                            "displayName": "Five Hour Limit Remaining",
+                            "window": "5h",
+                            "remainingFraction": 0.75,
+                        },
+                    ],
+                },
+            ]
+        }
+        parsed = recorder.parse_antigravity_summary(payload)
+        self.assertEqual(parsed["gemini_w"], {"used": 6.03, "reset": recorder.epoch("2026-12-08T14:05:28Z")})
+        self.assertEqual(parsed["gemini_f"], {"used": 14.94, "reset": recorder.epoch("2026-12-02T23:54:36Z")})
+        self.assertEqual(parsed["tp_w"], {"used": 0.0, "reset": None})
+        self.assertEqual(parsed["tp_f"], {"used": 25.0, "reset": None})
+
+    def test_merges_partial_host_summaries(self):
+        first = recorder.parse_antigravity_summary({
+            "groups": [{
+                "displayName": "Claude and GPT models",
+                "buckets": [{"bucketId": "3p-weekly", "window": "weekly", "remainingFraction": 0.9}],
+            }]
+        })
+        second = recorder.parse_antigravity_summary({
+            "groups": [{
+                "displayName": "Gemini Models",
+                "buckets": [{"bucketId": "gemini-weekly", "window": "weekly", "remainingFraction": 0.8}],
+            }]
+        })
+        merged = recorder.merge_antigravity_summaries(first, second)
+        self.assertEqual(merged["gemini_w"], {"used": 20.0, "reset": None})
+        self.assertEqual(merged["tp_w"], {"used": 10.0, "reset": None})
+
+    def test_parses_plan_and_reuses_recent_cached_plan(self):
+        self.assertEqual(
+            recorder.parse_antigravity_plan({
+                "currentTier": {"id": "free-tier", "name": "Antigravity"},
+                "paidTier": {"id": "g1-ultra-tier", "name": "Google AI Ultra"},
+            }),
+            "ultra",
+        )
+        self.assertEqual(
+            recorder.parse_antigravity_plan({"currentTier": {"id": "g1-pro-tier"}}),
+            "pro",
+        )
+        self.assertIsNone(recorder.parse_antigravity_plan({}))
+        samples = [
+            {"t": NOW - 7 * 3600, "a": [{"id": "ag1", "plan": "pro"}]},
+            {"t": NOW - 300, "a": [{"id": "ag1", "plan": "ultra"}]},
+        ]
+        self.assertEqual(recorder.recent_plan_from_samples(samples, "ag1", NOW), "ultra")
+        self.assertIsNone(recorder.recent_plan_from_samples(samples[:1], "ag1", NOW))
+
 
 def headers(weekly=None, five=None, fable=None, reset=NOW + 86400):
     sig = {}

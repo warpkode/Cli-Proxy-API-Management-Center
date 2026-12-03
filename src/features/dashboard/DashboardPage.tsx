@@ -33,6 +33,7 @@ const TILE_ACCENTS: Record<MeterTone, string> = {
 /** Fleet sparklines take the provider's data accent; everything else stays neutral. */
 const FLEET_ACCENTS: Record<string, string> = {
   claude: 'var(--brand-claude)',
+  antigravity: 'var(--brand-antigravity)',
   codex: 'var(--brand-codex)',
 };
 

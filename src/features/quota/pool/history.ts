@@ -6,9 +6,10 @@
  * than through apiClient. It is optional; a missing file means "no recorded
  * line" and the pool view shows the projection only.
  *
- * Wire format (epoch seconds, `w` = weekly, `f` = 5-hour, `wf` = Fable meter, 0..100):
- * `{ version: 1, interval, updated, samples: [{ t, a: [{ id, p, on, w, f, wf?, seen, src, plan? }] }] }`
- * `wf` is optional: samples written before the recorder learned it have none.
+ * Wire format (epoch seconds, `w` = weekly, `f` = 5-hour, `wf` = Claude Fable meter,
+ * `w3p`/`f3p` = Antigravity Claude & GPT weekly/5-hour, 0..100):
+ * `{ version: 1, interval, updated, samples: [{ t, a: [{ id, p, on, w, f, wf?, w3p?, f3p?, seen, src, plan? }] }] }`
+ * Optional windows are absent in older samples and on providers that do not report them.
  */
 
 import { normalizeAuthIndex } from '@/utils/authIndex';
@@ -43,6 +44,8 @@ const readAccount = (value: unknown): HistoryAccountSample | null => {
     weekly: readWindow(value.w),
     fiveHour: readWindow(value.f),
     fable: readWindow(value.wf),
+    thirdParty: readWindow(value.w3p),
+    thirdPartyFiveHour: readWindow(value.f3p),
     seenMs: readInstantMs(value.seen as number | string | undefined),
     ...(src ? { src } : {}),
     ...(plan ? { plan } : {}),

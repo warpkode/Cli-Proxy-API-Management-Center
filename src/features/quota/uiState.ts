@@ -22,6 +22,8 @@ export type QuotaUiState = {
   metric?: PoolMetric;
   /** Which weekly limit the Claude pool card measures. */
   poolScope?: PoolScope;
+  /** Which model group the Antigravity pool card measures. */
+  antigravityScope?: PoolScope;
   burnWindow?: BurnWindowHours;
   futureUsage?: FutureUsageMode;
   showAccounts?: boolean;
@@ -64,6 +66,7 @@ export const readQuotaUiState = (): QuotaUiState | null => {
       sortMode: isQuotaSortMode(parsed.sortMode) ? parsed.sortMode : undefined,
       metric: isPoolMetric(parsed.metric) ? parsed.metric : undefined,
       poolScope: isPoolScope(parsed.poolScope) ? parsed.poolScope : undefined,
+      antigravityScope: isPoolScope(parsed.antigravityScope) ? parsed.antigravityScope : undefined,
       burnWindow: isBurnWindow(parsed.burnWindow) ? parsed.burnWindow : undefined,
       futureUsage: isFutureUsageMode(parsed.futureUsage) ? parsed.futureUsage : undefined,
       showAccounts: readBoolean(parsed.showAccounts),

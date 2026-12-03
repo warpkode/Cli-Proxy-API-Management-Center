@@ -1,5 +1,5 @@
 [Unit]
-Description=Record pooled Claude/Codex quota snapshots for the Management Center
+Description=Record pooled Claude/Antigravity/Codex quota snapshots for the Management Center
 
 [Service]
 Type=oneshot

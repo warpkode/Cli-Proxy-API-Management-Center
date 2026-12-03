@@ -400,6 +400,65 @@ describe('pool accounts', () => {
     expect(c2?.quota.observedAtMs).toBe(sec(NOW - 5 * 60_000));
   });
 
+  test('Antigravity accounts load Gemini and independent Claude & GPT windows from history', () => {
+    const agFile = classifyQuotaFiles(
+      normalizeAuthFilesResponse(
+        {
+          observed_at: new Date(NOW).toISOString(),
+          files: [
+            {
+              name: 'antigravity-foxtrot@example.com.json',
+              provider: 'antigravity',
+              auth_index: 'ag1',
+              email: 'foxtrot@example.com',
+              status: 'active',
+              disabled: false,
+              project_id: 'aicode-consumers',
+              quota: { signals: {} },
+            },
+          ],
+        },
+        NOW
+      ).files
+    );
+    const agHistory = normalizeQuotaHistory({
+      version: 1,
+      interval: 300,
+      updated: Math.floor(NOW / 1000),
+      samples: [
+        {
+          t: Math.floor((NOW - 300_000) / 1000),
+          a: [
+            {
+              id: 'ag1',
+              p: 'antigravity',
+              on: true,
+              w: { used: 6, reset: Math.floor((NOW + 5 * DAY) / 1000) },
+              f: { used: 15, reset: Math.floor((NOW + HOUR) / 1000) },
+              w3p: { used: 20, reset: Math.floor((NOW + 6 * DAY) / 1000) },
+              f3p: { used: 0, reset: null },
+              seen: Math.floor((NOW - 300_000) / 1000),
+              src: 'usage',
+              plan: 'ultra',
+            },
+          ],
+        },
+      ],
+    });
+    const [ag] = buildPoolAccounts({ files: agFile, seatPacer: null, history: agHistory }, NOW);
+    expect(ag.provider).toBe('antigravity');
+    expect(ag.quota.plan).toBe('ultra');
+    expect(ag.quota.weekly).toMatchObject({ used: 6, resetAtMs: sec(NOW + 5 * DAY) });
+    expect(ag.quota.thirdParty).toMatchObject({ used: 20, resetAtMs: sec(NOW + 6 * DAY) });
+    expect(ag.quota.thirdPartyFiveHour).toMatchObject({ used: 0, resetAtMs: null });
+    expect(accountRemaining(ag, 'all')).toBe(94);
+    expect(accountRemaining(ag, 'third_party')).toBe(80);
+    expect(hasScopeData([ag], 'third_party')).toBe(true);
+    expect(toSimulationAccounts([ag], 'third_party')).toEqual([
+      { id: 'ag1', resetAtMs: sec(NOW + 6 * DAY), periodMs: WEEK_MS, used: 20 },
+    ]);
+  });
+
   test('status order: weekly, 5-hour, cooldown, unavailable, no data', () => {
     const file = { name: 'a.json' };
     const window = (used: number, status?: string) => ({

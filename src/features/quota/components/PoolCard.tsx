@@ -38,6 +38,7 @@ const MAX_POINTS = 720;
 /** Provider hue for marks; text never takes it. */
 const POOL_COLORS: Record<PoolProvider, string> = {
   claude: 'var(--brand-claude)',
+  antigravity: 'var(--brand-antigravity)',
   codex: 'var(--brand-codex)',
 };
 
@@ -91,10 +92,17 @@ export function PoolCard(props: PoolCardProps) {
       poolScopesFor(provider).filter((value) => value === 'all' || hasScopeData(accounts, value)),
     [provider, accounts]
   );
-  const scope: PoolScope = props.scope && scopes.includes(props.scope) ? props.scope : 'all';
-  const scoped = scope !== 'all';
-  const scopeName = (value: PoolScope) => t(`quota_management.pool_scope_${value}`);
-  // "Claude · Fable" wherever the pool is named, so the scope is never implicit.
+  const defaultScope: PoolScope = useMemo(
+    () => scopes.find((value) => hasScopeData(accounts, value)) ?? 'all',
+    [scopes, accounts]
+  );
+  const scope: PoolScope = props.scope && scopes.includes(props.scope) ? props.scope : defaultScope;
+  const scoped = scope !== 'all' || (provider === 'antigravity' && scopes.length > 1);
+  const scopeName = (value: PoolScope) =>
+    provider === 'antigravity' && value === 'all'
+      ? t('quota_management.pool_scope_gemini')
+      : t(`quota_management.pool_scope_${value}`);
+  // "Claude · Fable" or "Antigravity · Gemini" wherever the pool is named, so the scope is never implicit.
   const poolLabel = scoped ? `${providerLabel} · ${scopeName(scope)}` : providerLabel;
 
   const view = useMemo(
@@ -338,9 +346,9 @@ export function PoolCard(props: PoolCardProps) {
         />
       )}
 
-      {(scoped || !view.hasHistory || view.missing.length > 0) && (
+      {(scope === 'fable' || !view.hasHistory || view.missing.length > 0) && (
         <ul className={styles.notes}>
-          {scoped && <li>{t(`quota_management.pool_scope_${scope}_note`)}</li>}
+          {scope === 'fable' && <li>{t('quota_management.pool_scope_fable_note')}</li>}
           {!view.hasHistory && members.length > 0 && (
             <li>{t('quota_management.pool_no_history')}</li>
           )}

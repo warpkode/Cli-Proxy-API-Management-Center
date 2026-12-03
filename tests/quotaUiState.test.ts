@@ -74,6 +74,15 @@ describe('quota ui state', () => {
     expect(readQuotaUiState()?.poolScope).toBeUndefined();
   });
 
+  test('remembers the Antigravity scope separately from Claude', () => {
+    writeQuotaUiState({ poolScope: 'fable' });
+    writeQuotaUiState({ antigravityScope: 'third_party' });
+    expect(readQuotaUiState()).toEqual({
+      poolScope: 'fable',
+      antigravityScope: 'third_party',
+    });
+  });
+
   test('survives absent, malformed, and non-object payloads', () => {
     expect(readQuotaUiState()).toBeNull();
 

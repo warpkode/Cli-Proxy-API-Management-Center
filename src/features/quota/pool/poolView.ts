@@ -171,14 +171,15 @@ export function buildPoolView(input: PoolViewInput): PoolView {
   const projectedBurnPerHour = burn.ratePerHour * FUTURE_USAGE_FACTORS[futureUsage];
   // Fable shares the weekly limit with every other model: whatever the weekly
   // meters burn beyond the Fable burn keeps lowering the quota Fable can use.
+  // Independent groups (`all`, `third_party`) have no shared weekly ceiling.
   const weeklyBurn =
-    scope === 'all'
-      ? burn
-      : computeBurnRate(buildBurnIndex(samples, ids, 'all'), nowMs, burnWindowHours);
+    scope === 'fable'
+      ? computeBurnRate(buildBurnIndex(samples, ids, 'all'), nowMs, burnWindowHours)
+      : burn;
   const projectedOtherBurnPerHour =
-    scope === 'all'
-      ? 0
-      : Math.max(0, weeklyBurn.ratePerHour - burn.ratePerHour) * FUTURE_USAGE_FACTORS[futureUsage];
+    scope === 'fable'
+      ? Math.max(0, weeklyBurn.ratePerHour - burn.ratePerHour) * FUTURE_USAGE_FACTORS[futureUsage]
+      : 0;
 
   const pending = pendingGrants(input.grants ?? [], ids, nowMs);
   const leadMs = input.grantLeadMs ?? DEFAULT_GRANT_LEAD_MS;

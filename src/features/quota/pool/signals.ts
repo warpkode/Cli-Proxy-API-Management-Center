@@ -189,21 +189,27 @@ export function readHistoryAccount(
   sample: HistoryAccountSample,
   sampleAtMs: number
 ): QuotaReading | null {
-  if (!sample.weekly && !sample.fiveHour && !sample.fable) return null;
+  if (
+    !sample.weekly &&
+    !sample.fiveHour &&
+    !sample.fable &&
+    !sample.thirdParty &&
+    !sample.thirdPartyFiveHour
+  ) {
+    return null;
+  }
   const weekLong = (window: HistoryAccountSample['weekly']): QuotaWindowReading | null =>
     window ? { used: window.used, resetAtMs: window.resetAtMs, periodMs: WEEK_MS } : null;
+  const fiveHourLong = (window: HistoryAccountSample['fiveHour']): QuotaWindowReading | null =>
+    window ? { used: window.used, resetAtMs: window.resetAtMs, periodMs: FIVE_HOUR_MS } : null;
   return {
     source: 'history',
     observedAtMs: sample.seenMs ?? sampleAtMs,
     weekly: weekLong(sample.weekly),
-    fiveHour: sample.fiveHour
-      ? {
-          used: sample.fiveHour.used,
-          resetAtMs: sample.fiveHour.resetAtMs,
-          periodMs: FIVE_HOUR_MS,
-        }
-      : null,
+    fiveHour: fiveHourLong(sample.fiveHour),
     fable: weekLong(sample.fable ?? null),
+    thirdParty: weekLong(sample.thirdParty ?? null),
+    thirdPartyFiveHour: fiveHourLong(sample.thirdPartyFiveHour ?? null),
     ...(sample.plan ? { plan: sample.plan } : {}),
   };
 }

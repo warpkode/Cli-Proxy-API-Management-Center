@@ -3,11 +3,14 @@
 Runs on the hub host next to CLIProxyAPI (user systemd units). Python 3 standard library only.
 
 - `recorder.py` (`quota-history.timer`, every 5 min): appends pooled quota samples to
-  `~/quota-history/public/history.json` from hub data only. After a hub restart, an
-  account with no reading repeats its last known one (`src: "carry"`) for up to 6 h.
-  Each account records `w` (weekly) and `f` (5-hour); Claude accounts that report a Fable
-  limit also record `wf`, the raw Fable meter (0..100 over the half of the weekly limit
-  that Fable may use). The quota page converts it to weekly points for its Fable view.
+  `~/quota-history/public/history.json`. Claude and Codex come from hub-cached headers
+  and `claude-seat-pacer`; Antigravity is polled via `POST /v8/management/requests/api-call`
+  (`retrieveUserQuotaSummary`, plus `loadCodeAssist` every 6 h for plan tier) because
+  Cloud Code does not return rate-limit headers on inference responses. After a hub
+  restart or failed read, an account with no reading repeats its last known one
+  (`src: "carry"`) for up to 6 h. Each account records `w` (weekly) and `f` (5-hour);
+  Claude accounts that report a Fable limit also record `wf`, and Antigravity accounts
+  record Gemini Models in `w`/`f` plus Claude & GPT models in `w3p`/`f3p`.
 - `resets.py` (`quota-resets.service`): spends Claude reset grants (`cedar_ember`) and
   Codex rate-limit reset credits before they expire. All upstream calls go through
   `POST /v8/management/requests/api-call`, so it never handles OAuth tokens.
