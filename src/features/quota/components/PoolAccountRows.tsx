@@ -89,6 +89,20 @@ export function PoolAccountRows(props: PoolAccountRowsProps) {
         ? t('quota_management.pool_row_reset_planned', { time: when(spend.atMs) })
         : '';
 
+    // Signed out outranks quota: nothing else about the account matters until it signs in.
+    const signedOut =
+      account.login?.reason === 'expired' &&
+      (kind === 'unavailable' || account.login.servesUntilMs === null);
+    if (signedOut) {
+      return {
+        account,
+        remaining,
+        tone: 'held',
+        lead: t('quota_management.pool_row_sign_in'),
+        status: '',
+        rank: 4,
+      };
+    }
     if (remaining === null) {
       return {
         account,

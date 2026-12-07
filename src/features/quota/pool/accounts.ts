@@ -4,9 +4,10 @@
  */
 
 import type { AuthFileItem } from '@/types';
-import type { SeatPacerStatus } from '@/services/api/seatPacer';
+import type { SeatPacerLogin, SeatPacerStatus } from '@/services/api/seatPacer';
 import { normalizeAuthIndex } from '@/utils/authIndex';
 import { parseTimestampMs } from '@/utils/timestamp';
+import { resolveLoginAttention, type LoginAttention } from './login';
 import { resolveAccountQuota, type SimulationAccount } from './poolModel';
 import { readCredentialSignals, readHistoryAccount, readSeatPacerAccount } from './signals';
 import {
@@ -37,6 +38,8 @@ export interface PoolAccount {
   file: AuthFileItem;
   quota: ResolvedAccountQuota;
   status: AccountStatus;
+  /** Set when the account's OAuth login needs a new sign-in now or soon. */
+  login: LoginAttention | null;
 }
 
 export interface PoolSources {
@@ -105,7 +108,13 @@ export function buildPoolAccounts(sources: PoolSources, nowMs: number): PoolAcco
   const latestHistory = latestHistoryById(sources.history);
   const pacerByIndex = new Map<string, QuotaReading>();
   const pacerById = new Map<string, QuotaReading>();
+  const loginByIndex = new Map<string, SeatPacerLogin>();
+  const loginById = new Map<string, SeatPacerLogin>();
   for (const account of sources.seatPacer?.accounts ?? []) {
+    if (account.login) {
+      if (account.authIndex) loginByIndex.set(account.authIndex, account.login);
+      if (account.authId) loginById.set(account.authId, account.login);
+    }
     const reading = readSeatPacerAccount(account);
     if (!reading) continue;
     if (account.authIndex) pacerByIndex.set(account.authIndex, reading);
@@ -114,15 +123,17 @@ export function buildPoolAccounts(sources: PoolSources, nowMs: number): PoolAcco
 
   return sources.files.map(({ file, type }) => {
     const authIndex = normalizeAuthIndex(file.authIndex);
+    const fileId = typeof file.id === 'string' ? file.id : undefined;
+    const lookup = <T>(byIndex: Map<string, T>, byId: Map<string, T>): T | undefined =>
+      (authIndex ? byIndex.get(authIndex) : undefined) ??
+      byId.get(file.name) ??
+      (fileId ? byId.get(fileId) : undefined);
     const readings: QuotaReading[] = [];
     const signals = readCredentialSignals(type, file.quotaSignals);
     if (signals) readings.push(signals);
+    const pacerLogin = type === 'claude' ? lookup(loginByIndex, loginById) : undefined;
     if (type === 'claude') {
-      const fileId = typeof file.id === 'string' ? file.id : undefined;
-      const pacer =
-        (authIndex ? pacerByIndex.get(authIndex) : undefined) ??
-        pacerById.get(file.name) ??
-        (fileId ? pacerById.get(fileId) : undefined);
+      const pacer = lookup(pacerByIndex, pacerById);
       if (pacer) readings.push(pacer);
     }
     const recorded = authIndex ? latestHistory.get(authIndex) : undefined;
@@ -138,6 +149,7 @@ export function buildPoolAccounts(sources: PoolSources, nowMs: number): PoolAcco
       file,
       quota,
       status: resolveAccountStatus(file, quota, nowMs),
+      login: resolveLoginAttention(file, pacerLogin, nowMs),
     };
   });
 }

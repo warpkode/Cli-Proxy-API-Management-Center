@@ -1926,7 +1926,21 @@
     "resets_result_stale": "近期未檢查",
     "resets_result_no_org": "尚未讀取組織資訊",
     "pool_row_grants": "{{count}} 次重設",
-    "resets_left": "剩 {{count}} 次"
+    "resets_left": "剩 {{count}} 次",
+    "login_attention_title": "{{count}} 個帳號需要重新登入",
+    "login_attention_soon_title": "{{count}} 個登入即將到期",
+    "login_attention_hint": "重新登入同一個帳號即可繼續使用。登入有效期為 29 天，重新整理不會延長。",
+    "login_renewal_refused": "續期遭拒",
+    "login_renewal_failing": "續期失敗",
+    "login_serves_until": "在 {{time}} 前仍可使用",
+    "login_not_serving": "已停止服務",
+    "login_ends_at": "登入將於 {{time}} 到期",
+    "login_ends_soon": "登入即將到期",
+    "login_sign_in_again": "重新登入",
+    "login_renew": "續期登入",
+    "login_sign_in_again_for": "以 {{account}} 重新登入",
+    "login_renew_for": "為 {{account}} 續期登入",
+    "pool_row_sign_in": "需要重新登入"
   },
   "routing": {
     "title": "路由編排",

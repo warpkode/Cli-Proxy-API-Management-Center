@@ -28,6 +28,7 @@ import { getQuotaCacheKey } from '@/utils/quota/identity';
 import { ProviderTabs } from '@/features/authFiles/components/ProviderTabs';
 import { QuotaHeader } from './components/QuotaHeader';
 import { QuotaAccountChecks } from './components/QuotaAccountChecks';
+import { LoginAttention } from './components/LoginAttention';
 import { PoolCard } from './components/PoolCard';
 import { PoolControls } from './components/PoolControls';
 import { ResetsCard } from './components/ResetsCard';
@@ -280,6 +281,17 @@ export function QuotaPage() {
           <div className={styles.errorBanner} role="alert">
             {sources.error}
           </div>
+        )}
+
+        {!sources.loading && (
+          <LoginAttention
+            accounts={poolAccounts}
+            showEmails={showEmails}
+            nowMs={nowMs}
+            canAct={canUseActions}
+            resolvedTheme={resolvedTheme}
+            onRenewed={() => void refresh()}
+          />
         )}
 
         {sources.loading ? (

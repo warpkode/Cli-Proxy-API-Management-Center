@@ -30,6 +30,16 @@ export interface SeatPacerWindow {
   scope?: string;
 }
 
+/** The plugin's view of a seat's OAuth login. */
+export interface SeatPacerLogin {
+  /** `ok` | `ageing` (renews, ends soon) | `failing` | `stalled` (renewal overdue) | `expired`. */
+  state?: string;
+  loggedInAtMs: number | null;
+  /** The plugin's estimate of when renewals stop (sign-in + 30 days). */
+  endsAroundMs: number | null;
+  accessExpiresAtMs: number | null;
+}
+
 export interface SeatPacerAccount {
   authId: string;
   email?: string;
@@ -38,6 +48,7 @@ export interface SeatPacerAccount {
   observedAtMs: number | null;
   source?: string;
   windows: SeatPacerWindow[];
+  login?: SeatPacerLogin;
 }
 
 export interface SeatPacerStatus {
@@ -114,6 +125,7 @@ const normalizeAccount = (value: unknown): SeatPacerAccount | null => {
     : [];
   const email = readString(value.email);
   const source = readString(snapshot.source);
+  const login = normalizeLogin(value.login);
   return {
     authId,
     ...(email ? { email } : {}),
@@ -121,6 +133,18 @@ const normalizeAccount = (value: unknown): SeatPacerAccount | null => {
     observedAtMs: readInstantMs(snapshot.observed_at ?? snapshot.observedAt),
     ...(source ? { source } : {}),
     windows,
+    ...(login ? { login } : {}),
+  };
+};
+
+const normalizeLogin = (value: unknown): SeatPacerLogin | null => {
+  if (!isRecord(value)) return null;
+  const state = readString(value.state);
+  return {
+    ...(state ? { state } : {}),
+    loggedInAtMs: readInstantMs(value.logged_in_at),
+    endsAroundMs: readInstantMs(value.ends_around),
+    accessExpiresAtMs: readInstantMs(value.access_expires_at),
   };
 };
 
