@@ -14,6 +14,15 @@ Runs on the hub host next to CLIProxyAPI (user systemd units). Python 3 standard
 - `resets.py` (`quota-resets.service`): spends Claude reset grants (`cedar_ember`) and
   Codex rate-limit reset credits before they expire. All upstream calls go through
   `POST /v8/management/requests/api-call`, so it never handles OAuth tokens.
+- `login_alerts.py` (`login-alerts.timer`, every 5 min): sends the owner a Discord DM when
+  a hub login needs attention: renewal failing for 15 min, sign-in required (repeated
+  daily), a Claude login ending within 3 days and again within 1 day (from
+  claude-seat-pacer's `ends_around`), recovery, and the hub not answering for 15 min. It
+  needs `~/.config/login-alerts/discord-token` (0600, a bot with no permissions that shares
+  a server with you) and `~/.config/login-alerts/discord-user-id`. State is kept in
+  `~/quota-history/login-alerts-state.json`. An optional `~/.config/login-alerts/fix-hint`
+  replaces the line added under account problems. `--dry-run` prints the classification
+  and what it would send; `--test` sends a test DM.
 
 ## Reset policies
 

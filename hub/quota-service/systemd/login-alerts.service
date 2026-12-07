@@ -1,0 +1,6 @@
+[Unit]
+Description=DM the owner on Discord when a hub login needs attention
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/quota-history/login_alerts.py
