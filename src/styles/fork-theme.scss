@@ -49,6 +49,11 @@
   --primary-hover: #2a2a2a;
   --primary-active: #000000;
   --primary-contrast: #ffffff;
+  // Upstream fills primary buttons with --primary-solid and the mobile drawer with
+  // --sidebar-bg; keep both on the fork palette.
+  --primary-solid: var(--primary-color);
+  --primary-solid-hover: var(--primary-hover);
+  --sidebar-bg: var(--bg-primary);
 
   --success-color: #15935f;
   --quota-medium-color: #b7791f;
@@ -117,6 +122,11 @@
   --primary-hover: #ffffff;
   --primary-active: #e2e2e1;
   --primary-contrast: #0b0b0b;
+  // Upstream fills primary buttons with --primary-solid and the mobile drawer with
+  // --sidebar-bg; keep both on the fork palette.
+  --primary-solid: var(--primary-color);
+  --primary-solid-hover: var(--primary-hover);
+  --sidebar-bg: var(--bg-primary);
 
   --success-color: #3fbf86;
   --quota-medium-color: #f0b44c;
