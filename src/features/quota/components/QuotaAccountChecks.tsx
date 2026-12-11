@@ -79,12 +79,15 @@ export function QuotaAccountChecks(props: QuotaAccountChecksProps) {
   const devinQuota = useQuotaStore((state) => state.devinQuota);
   const kimiQuota = useQuotaStore((state) => state.kimiQuota);
   const copilotQuota = useQuotaStore((state) => state.copilotQuota);
+  const googleUltraQuota = useQuotaStore((state) => state.googleUltraQuota);
   const metaQuota = useQuotaStore((state) => state.metaQuota);
   const pluginQuota = useQuotaStore((state) => state.pluginQuota);
   const xaiQuota = useQuotaStore((state) => state.xaiQuota);
 
   const quotaByType = useMemo<Record<QuotaProviderType, Record<string, QuotaCardState>>>(
     () =>
+      // `satisfies` makes a provider type added upstream fail to compile here instead of
+      // crashing the first time one of its credentials is checked.
       ({
         antigravity: antigravityQuota,
         claude: claudeQuota,
@@ -92,10 +95,14 @@ export function QuotaAccountChecks(props: QuotaAccountChecksProps) {
         devin: devinQuota,
         kimi: kimiQuota,
         copilot: copilotQuota,
+        'google-ultra': googleUltraQuota,
         meta: metaQuota,
         plugin: pluginQuota,
         xai: xaiQuota,
-      }) as unknown as Record<QuotaProviderType, Record<string, QuotaCardState>>,
+      }) satisfies Record<QuotaProviderType, unknown> as unknown as Record<
+        QuotaProviderType,
+        Record<string, QuotaCardState>
+      >,
     [
       antigravityQuota,
       claudeQuota,
@@ -103,6 +110,7 @@ export function QuotaAccountChecks(props: QuotaAccountChecksProps) {
       devinQuota,
       kimiQuota,
       copilotQuota,
+      googleUltraQuota,
       metaQuota,
       pluginQuota,
       xaiQuota,
