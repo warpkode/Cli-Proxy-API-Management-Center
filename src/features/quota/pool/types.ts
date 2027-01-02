@@ -5,16 +5,50 @@
  * (0..100). A pool of N accounts therefore holds N×100%.
  */
 
-/** Providers with a pooled weekly view. */
-export const POOL_PROVIDERS = ['claude', 'antigravity', 'codex'] as const;
+import { DAY_MS, HOUR_MS } from '@/utils/time/durations';
+
+/** Providers with a pooled view, in tab order. */
+export const POOL_PROVIDERS = [
+  'claude',
+  'antigravity',
+  'codex',
+  'xai',
+  'kimi',
+  'devin',
+  'copilot',
+  'meta',
+  'google-ultra',
+] as const;
 export type PoolProvider = (typeof POOL_PROVIDERS)[number];
 
 export const isPoolProvider = (value: unknown): value is PoolProvider =>
   typeof value === 'string' && (POOL_PROVIDERS as readonly string[]).includes(value);
 
 /**
+ * Providers whose quota only the hub's recorder reads: they send no rate-limit
+ * headers, so their readings arrive with history.json rather than with traffic.
+ */
+const RECORDER_ONLY: ReadonlySet<PoolProvider> = new Set<PoolProvider>(
+  POOL_PROVIDERS.filter((provider) => provider !== 'claude' && provider !== 'codex')
+);
+export const isRecorderOnly = (provider: PoolProvider) => RECORDER_ONLY.has(provider);
+
+/**
+ * How often a window renews. The long window is weekly for most providers and
+ * monthly for some (Copilot, Google AI Ultra, some xAI and Kimi plans); the short
+ * one is a number of hours or, on Devin, a day.
+ */
+export type WindowCadence = 'hours' | 'daily' | 'weekly' | 'monthly';
+
+export const windowCadence = (periodMs: number): WindowCadence => {
+  if (periodMs < 20 * HOUR_MS) return 'hours';
+  if (periodMs < 4 * DAY_MS) return 'daily';
+  return periodMs < 20 * DAY_MS ? 'weekly' : 'monthly';
+};
+
+/**
  * What a pool measures:
- * - `all`: the primary weekly limit (all models on Claude/Codex; Gemini Models on Antigravity);
+ * - `all`: the primary limit, usually weekly (all models; Gemini Models on Antigravity);
  * - `fable`: Claude's Fable share of the weekly limit (up to 50%, capped by weekly remaining);
  * - `third_party`: Antigravity's independent Claude & GPT models weekly limit (0..100%).
  */
@@ -76,7 +110,10 @@ export interface QuotaWindowReading {
   status?: string;
 }
 
-/** One observation of an account's windows from a single source. */
+/**
+ * One observation of an account's windows from a single source. `weekly` is the
+ * account's long window and `fiveHour` its short one, whatever their `periodMs`.
+ */
 export interface QuotaReading {
   source: QuotaReadingSource;
   observedAtMs: number | null;
@@ -121,6 +158,8 @@ export interface ResolvedAccountQuota {
 export interface HistoryWindow {
   used: number;
   resetAtMs: number | null;
+  /** Recorded only when it is not the slot's usual length (a week, or 5 hours). */
+  periodMs?: number;
 }
 
 export interface HistoryAccountSample {
@@ -144,11 +183,8 @@ export const scopedWindow = (
   quota: ResolvedAccountQuota,
   scope: PoolScope
 ): ResolvedWindow | null =>
-  (scope === 'fable'
-    ? quota.fable
-    : scope === 'third_party'
-      ? quota.thirdParty
-      : quota.weekly) ?? null;
+  (scope === 'fable' ? quota.fable : scope === 'third_party' ? quota.thirdParty : quota.weekly) ??
+  null;
 
 /** The meter a scope reads in one recorded sample. */
 export const scopedHistoryWindow = (

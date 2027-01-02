@@ -198,10 +198,20 @@ export function readHistoryAccount(
   ) {
     return null;
   }
-  const weekLong = (window: HistoryAccountSample['weekly']): QuotaWindowReading | null =>
-    window ? { used: window.used, resetAtMs: window.resetAtMs, periodMs: WEEK_MS } : null;
-  const fiveHourLong = (window: HistoryAccountSample['fiveHour']): QuotaWindowReading | null =>
-    window ? { used: window.used, resetAtMs: window.resetAtMs, periodMs: FIVE_HOUR_MS } : null;
+  const toReading = (
+    window: HistoryAccountSample['weekly'],
+    usualPeriodMs: number
+  ): QuotaWindowReading | null =>
+    window
+      ? {
+          used: window.used,
+          resetAtMs: window.resetAtMs,
+          periodMs: window.periodMs ?? usualPeriodMs,
+        }
+      : null;
+  const weekLong = (window: HistoryAccountSample['weekly']) => toReading(window, WEEK_MS);
+  const fiveHourLong = (window: HistoryAccountSample['fiveHour']) =>
+    toReading(window, FIVE_HOUR_MS);
   return {
     source: 'history',
     observedAtMs: sample.seenMs ?? sampleAtMs,

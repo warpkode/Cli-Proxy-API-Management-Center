@@ -82,7 +82,14 @@ export function LoginAttention(props: LoginAttentionProps) {
                 ? t('quota_management.login_attention_title', { count: urgent })
                 : t('quota_management.login_attention_soon_title', { count: flagged.length })}
             </h2>
-            <p className={styles.hint}>{t('quota_management.login_attention_hint')}</p>
+            <p className={styles.hint}>
+              {t(
+                // The 29-day lifetime is Claude's; other providers' logins have none known.
+                flagged.some((account) => account.provider === 'claude')
+                  ? 'quota_management.login_attention_hint'
+                  : 'quota_management.login_attention_hint_general'
+              )}
+            </p>
           </div>
           <ul className={styles.list}>
             {flagged.map((account) => {

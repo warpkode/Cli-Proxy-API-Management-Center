@@ -4,11 +4,17 @@ Runs on the hub host next to CLIProxyAPI (user systemd units). Python 3 standard
 
 - `recorder.py` (`quota-history.timer`, every 5 min): appends pooled quota samples to
   `~/quota-history/public/history.json`. Claude and Codex come from hub-cached headers
-  and `claude-seat-pacer`; Antigravity is polled via `POST /v8/management/requests/api-call`
-  (`retrieveUserQuotaSummary`, plus `loadCodeAssist` every 6 h for plan tier) because
-  Cloud Code does not return rate-limit headers on inference responses. After a hub
+  and `claude-seat-pacer`. The other providers return no rate-limit headers on inference
+  responses, so their own quota endpoints are polled via
+  `POST /v8/management/requests/api-call`: Antigravity (`retrieveUserQuotaSummary`), xAI
+  (`/v1/billing`), Kimi (`/usages`), Devin (`GetUserStatus`), Copilot
+  (`copilot_internal/user`), Meta (`muse-code/key`) and Google AI Ultra
+  (`getUsagePerUserQuota`). Plan names that take a request of their own are looked up every
+  6 h. Kimi, Copilot and Meta need a field from the credential file, which the hub returns
+  for that one request; it is never written or printed. After a hub
   restart or failed read, an account with no reading repeats its last known one
-  (`src: "carry"`) for up to 6 h. Each account records `w` (weekly) and `f` (5-hour);
+  (`src: "carry"`) for up to 6 h. Each account records `w` (weekly) and `f` (5-hour); a
+  window of another length, such as Copilot's month or Devin's day, adds `len` (seconds).
   Claude accounts that report a Fable limit also record `wf`, and Antigravity accounts
   record Gemini Models in `w`/`f` plus Claude & GPT models in `w3p`/`f3p`.
 - `resets.py` (`quota-resets.service`): spends Claude reset grants (`cedar_ember`) and

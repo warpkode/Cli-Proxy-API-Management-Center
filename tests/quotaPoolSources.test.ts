@@ -4,7 +4,9 @@ import { AxiosError, type AxiosAdapter, type AxiosInstance } from 'axios';
 import { apiClient } from '@/services/api/client';
 import { normalizeAuthFilesResponse } from '@/services/api/authFiles';
 import { normalizeSeatPacerStatus, seatPacerApi } from '@/services/api/seatPacer';
+import { QUOTA_TAB_ORDER } from '@/features/quota/constants';
 import { classifyQuotaFiles } from '@/features/quota/logic';
+import { isPoolProvider, windowCadence } from '@/features/quota/pool/types';
 import {
   accountLabel,
   accountRemaining,
@@ -672,5 +674,83 @@ describe('polling contract: the pool view only reads hub caches', () => {
     const checks = readFileSync('src/features/quota/components/QuotaAccountChecks.tsx', 'utf8');
     expect(checks).toContain('countCodexCreditOverageKeys(');
     expect(checks).toContain('creditOverageSharedCount={');
+  });
+});
+
+describe('providers the recorder reads', () => {
+  const MONTH = 31 * DAY;
+  const recorded = [
+    { type: 'xai', w: { used: 48, reset: sec(NOW + 3 * DAY) / 1000 }, plan: 'SuperGrok' },
+    { type: 'kimi', w: { used: 40, reset: sec(NOW + DAY) / 1000 }, f: { used: 10, reset: null } },
+    {
+      type: 'devin',
+      w: { used: 5, reset: sec(NOW + 2 * DAY) / 1000 },
+      f: { used: 100, reset: sec(NOW + 6 * HOUR) / 1000, len: DAY / 1000 },
+    },
+    { type: 'copilot', w: { used: 19.5, reset: sec(NOW + 20 * DAY) / 1000, len: MONTH / 1000 } },
+    { type: 'meta', w: { used: 34, reset: null }, f: { used: 12, reset: null, len: 10_800 } },
+    { type: 'google-ultra', w: { used: 25, reset: null, len: MONTH / 1000 } },
+  ];
+  const history = normalizeQuotaHistory({
+    version: 1,
+    interval: 300,
+    samples: [
+      {
+        t: NOW / 1000 - 60,
+        a: recorded.map(({ type, ...windows }) => ({ id: type, p: type, on: true, ...windows })),
+      },
+    ],
+  });
+  const files = classifyQuotaFiles(
+    normalizeAuthFilesResponse(
+      {
+        files: recorded.map(({ type }) => ({
+          name: `${type}.json`,
+          provider: type,
+          auth_index: type,
+          status: 'active',
+        })),
+      },
+      NOW
+    ).files
+  );
+  const accounts = buildPoolAccounts({ files, seatPacer: null, history }, NOW);
+  const account = (type: string) => accounts.find((item) => item.provider === type)!;
+
+  test('every provider with a quota card of its own has a pool', () => {
+    expect(QUOTA_TAB_ORDER.filter((type) => !isPoolProvider(type))).toEqual(['plugin']);
+    expect(accounts.map((item) => item.provider)).toEqual(recorded.map(({ type }) => type));
+    expect(accounts.map((item) => accountRemaining(item, 'all'))).toEqual([
+      52, 60, 95, 80.5, 66, 75,
+    ]);
+    expect(account('xai').quota.plan).toBe('SuperGrok');
+  });
+
+  test('a recorded length replaces the slot default and rolls by that length', () => {
+    expect(account('xai').quota.weekly?.periodMs).toBe(WEEK_MS);
+    expect(account('copilot').quota.weekly?.periodMs).toBe(MONTH);
+    expect(account('meta').quota.fiveHour?.periodMs).toBe(3 * HOUR);
+    const later = buildPoolAccounts({ files, seatPacer: null, history }, NOW + 21 * DAY);
+    const copilot = later.find((item) => item.provider === 'copilot')!.quota.weekly!;
+    expect(copilot.used).toBe(0);
+    expect(copilot.resetAtMs).toBe(sec(NOW + 20 * DAY) + MONTH);
+  });
+
+  test("Devin's spent day holds the account while its week has quota left", () => {
+    expect(account('devin').status).toEqual({
+      kind: 'five_hour_blocked',
+      untilMs: sec(NOW + 6 * HOUR),
+    });
+  });
+
+  test('cadence names follow the window length', () => {
+    expect([3 * HOUR, 5 * HOUR, DAY, WEEK_MS, 28 * DAY, MONTH].map(windowCadence)).toEqual([
+      'hours',
+      'hours',
+      'daily',
+      'weekly',
+      'monthly',
+      'monthly',
+    ]);
   });
 });

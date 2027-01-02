@@ -14,6 +14,13 @@ export const QUOTA_TAB_ORDER: readonly QuotaProviderType[] = [
   'plugin',
 ];
 
+/** Tabs shown even without an account; every other provider's tab appears with its first one. */
+export const QUOTA_PINNED_TABS: ReadonlySet<QuotaProviderType> = new Set<QuotaProviderType>([
+  'claude',
+  'antigravity',
+  'codex',
+]);
+
 export type QuotaTabId = 'all' | QuotaProviderType;
 
 /** 页级分页固定 20/页，同时把「刷新全部」的上游并发限制在 20。 */

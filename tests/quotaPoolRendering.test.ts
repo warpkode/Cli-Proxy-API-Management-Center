@@ -13,11 +13,18 @@ import { classifyQuotaFiles } from '@/features/quota/logic';
 import { buildPoolAccounts } from '@/features/quota/pool/accounts';
 import { normalizeQuotaHistory } from '@/features/quota/pool/history';
 import { poolRange } from '@/features/quota/pool/poolModel';
-import type { QuotaHistory } from '@/features/quota/pool/types';
+import { POOL_PROVIDERS, type PoolProvider, type QuotaHistory } from '@/features/quota/pool/types';
 import { PoolCard, type PoolCardProps } from '@/features/quota/components/PoolCard';
 import { PoolControls } from '@/features/quota/components/PoolControls';
 import { QuotaHeader } from '@/features/quota/components/QuotaHeader';
-import { credentialsPayload, historyPayload, NOW, seatPacerPayload } from './fixtures/quotaPool';
+import {
+  credentialsPayload,
+  DAY,
+  historyPayload,
+  HOUR,
+  NOW,
+  seatPacerPayload,
+} from './fixtures/quotaPool';
 
 const previousLanguage = i18n.language;
 beforeAll(async () => {
@@ -415,5 +422,57 @@ describe('pool controls and header static render', () => {
     expect(plain).toContain('5 credentials');
     expect(markup).toMatch(/aria-pressed="false"[^>]*>.*Show emails/);
     expect(markup).toContain('title="Reload hub-cached quota data. Providers are not queried."');
+  });
+});
+
+describe('providers the recorder reads', () => {
+  const at = (ms: number) => Math.floor(ms / 1000);
+  const card = (provider: PoolProvider, windows: Record<string, unknown> | null) => {
+    const recorded = normalizeQuotaHistory({
+      samples: windows ? [{ t: at(NOW - 60_000), a: [{ id: 'a1', p: provider, ...windows }] }] : [],
+    });
+    const file = { name: `${provider}.json`, provider, auth_index: 'a1', status: 'active' };
+    const files = classifyQuotaFiles(normalizeAuthFilesResponse({ files: [file] }, NOW).files);
+    return render({
+      provider,
+      accounts: buildPoolAccounts({ files, seatPacer: null, history: recorded }, NOW),
+      history: recorded,
+      showAccounts: true,
+    });
+  };
+
+  test('xAI shows its weekly pool with its plan, and no cadence note', () => {
+    const markup = card('xai', { w: { used: 48, reset: at(NOW + 3 * DAY) }, plan: 'SuperGrok' });
+    expect(text(markup)).toContain('52% of 100% SuperGrok');
+    expect(text(markup)).toContain('Next reset +48%');
+    expect(text(markup)).not.toContain('Monthly limit');
+    expect(markup).toContain('--brand-xai');
+    expect(markup).toMatch(/aria-label="[^"]+ weekly remaining"/);
+  });
+
+  test('a monthly pool says so and still finds a reset weeks away', () => {
+    const month = { used: 20, reset: at(NOW + 20 * DAY), len: (31 * DAY) / 1000 };
+    const markup = card('copilot', { w: month });
+    expect(text(markup)).toContain('80% of 100% Monthly limit');
+    expect(text(markup)).toContain('Next reset +20%');
+    expect(markup).toMatch(/aria-label="[^"]+ monthly remaining"/);
+  });
+
+  test('the short limit that holds an account is named by its real length', () => {
+    const held = (len?: number) =>
+      text(
+        card('devin', {
+          w: { used: 5, reset: at(NOW + 2 * DAY) },
+          f: { used: 100, reset: at(NOW + 2 * HOUR), ...(len ? { len } : {}) },
+        })
+      );
+    expect(held(DAY / 1000)).toContain('Daily limit · back');
+    expect(held(10_800)).toContain('3-hour limit · back');
+    expect(held()).toContain('5-hour limit · back');
+  });
+
+  test('without a reading, the card says who will read it', () => {
+    expect(text(card('kimi', null))).toContain('reads this provider every 5 minutes');
+    for (const provider of POOL_PROVIDERS) expect(card(provider, null)).toContain('<h2');
   });
 });

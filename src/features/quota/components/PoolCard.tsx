@@ -26,7 +26,15 @@ import {
 import type { BurnWindowHours, FutureUsageMode, TimeRange } from '../pool/poolModel';
 import { buildPoolView, niceCeiling } from '../pool/poolView';
 import { DEFAULT_HISTORY_INTERVAL_MS } from '../pool/history';
-import { poolScopesFor, type PoolProvider, type PoolScope, type QuotaHistory } from '../pool/types';
+import {
+  isRecorderOnly,
+  poolScopesFor,
+  scopedWindow,
+  windowCadence,
+  type PoolProvider,
+  type PoolScope,
+  type QuotaHistory,
+} from '../pool/types';
 import type { PoolMetric } from '../uiState';
 import { PoolAccountRows } from './PoolAccountRows';
 import { PoolChart } from './PoolChart';
@@ -40,6 +48,12 @@ const POOL_COLORS: Record<PoolProvider, string> = {
   claude: 'var(--brand-claude)',
   antigravity: 'var(--brand-antigravity)',
   codex: 'var(--brand-codex)',
+  xai: 'var(--brand-xai)',
+  kimi: 'var(--brand-kimi)',
+  devin: 'var(--brand-devin)',
+  copilot: 'var(--brand-copilot)',
+  meta: 'var(--brand-meta)',
+  'google-ultra': 'var(--brand-google-ultra)',
 };
 
 export interface PoolCardProps {
@@ -152,6 +166,19 @@ export function PoolCard(props: PoolCardProps) {
     new Set(members.map((member) => member.quota.plan).filter((plan): plan is string => !!plan))
   );
 
+  // Weekly is the page's norm, so only another shared cadence is worth naming.
+  const cadences = new Set(
+    members.map((member) => windowCadence(scopedWindow(member.quota, scope)?.periodMs ?? 0))
+  );
+  const cadenceLabel =
+    cadences.size !== 1
+      ? null
+      : cadences.has('monthly')
+        ? t('quota_management.pool_limit_monthly')
+        : cadences.has('daily')
+          ? t('quota_management.pool_limit_daily')
+          : null;
+
   const pending = view.grants.pending;
   const nextAuto = pending
     .map((grant) => view.grants.outcomes[grantKey(grant)])
@@ -213,6 +240,7 @@ export function PoolCard(props: PoolCardProps) {
             })}
           </span>
           {scoped && <span className={styles.heroScope}>{scopeName(scope)}</span>}
+          {cadenceLabel && <span className={styles.heroScope}>{cadenceLabel}</span>}
           {plans.length === 1 && <span className={styles.plan}>{plans[0]}</span>}
         </p>
 
@@ -296,7 +324,11 @@ export function PoolCard(props: PoolCardProps) {
 
       {members.length === 0 ? (
         <p className={styles.empty} role="status">
-          {t('quota_management.pool_no_members')}
+          {t(
+            isRecorderOnly(provider)
+              ? 'quota_management.pool_no_members_recorder'
+              : 'quota_management.pool_no_members'
+          )}
         </p>
       ) : metric === 'remaining' ? (
         <PoolChart

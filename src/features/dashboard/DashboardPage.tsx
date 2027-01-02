@@ -35,6 +35,12 @@ const FLEET_ACCENTS: Record<string, string> = {
   claude: 'var(--brand-claude)',
   antigravity: 'var(--brand-antigravity)',
   codex: 'var(--brand-codex)',
+  xai: 'var(--brand-xai)',
+  kimi: 'var(--brand-kimi)',
+  devin: 'var(--brand-devin)',
+  copilot: 'var(--brand-copilot)',
+  meta: 'var(--brand-meta)',
+  'google-ultra': 'var(--brand-google-ultra)',
 };
 
 /** 大数字：六位以内用千分位，再往上压缩，避免撑破排版 */

@@ -217,7 +217,16 @@ export function buildPoolView(input: PoolViewInput): PoolView {
     (latest, grant) => Math.max(latest, grant.expiresAtMs ?? 0),
     0
   );
-  const horizonEndMs = Math.max(projectionHorizonEnd(range.endMs, nowMs), latestExpiry);
+  // ... and, for limits longer than a week, each account's next reset.
+  const latestReset = simAccounts.reduce(
+    (latest, account) => Math.max(latest, account.resetAtMs ?? 0),
+    0
+  );
+  const horizonEndMs = Math.max(
+    projectionHorizonEnd(range.endMs, nowMs),
+    latestExpiry,
+    latestReset
+  );
   const simulation = simulatePool(simAccounts, {
     startMs: nowMs,
     endMs: horizonEndMs,

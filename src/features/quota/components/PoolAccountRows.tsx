@@ -5,6 +5,7 @@
 
 import { useTranslation } from 'react-i18next';
 import { grantKey, type ResetGrant } from '@/services/api/quotaResets';
+import { HOUR_MS } from '@/utils/time/durations';
 import {
   accountLabel,
   accountRemaining,
@@ -13,7 +14,14 @@ import {
 } from '../pool/accounts';
 import { durationParts, formatInstant, formatPercent } from '../pool/format';
 import type { GrantOutcome } from '../pool/poolModel';
-import { scopeCapacity, scopedWindow, type PoolScope } from '../pool/types';
+import { FIVE_HOUR_MS, WEEK_MS } from '../pool/signals';
+import {
+  scopeCapacity,
+  scopedWindow,
+  windowCadence,
+  type PoolScope,
+  type ResolvedWindow,
+} from '../pool/types';
 import styles from './PoolAccountRows.module.scss';
 
 export interface PoolAccountRowsProps {
@@ -76,6 +84,25 @@ export function PoolAccountRows(props: PoolAccountRowsProps) {
       .sort((left, right) => left.atMs - right.atMs)[0];
 
   const capacity = scopeCapacity(scope);
+
+  /** Names the short window that is holding an account back. */
+  const shortLimit = (window: ResolvedWindow | null | undefined) => {
+    const periodMs = window?.periodMs ?? FIVE_HOUR_MS;
+    if (windowCadence(periodMs) !== 'hours') return t('quota_management.pool_limit_daily');
+    const hours = Math.max(1, Math.round(periodMs / HOUR_MS));
+    return hours === 5
+      ? t('quota_management.pool_row_five_hour')
+      : t('quota_management.pool_row_hours', { hours });
+  };
+  const meterLabel = (account: PoolAccount) => {
+    if (scope === 'fable') return 'quota_management.pool_row_meter_fable';
+    if (scope === 'third_party') return 'quota_management.pool_row_meter_third_party';
+    const cadence = windowCadence(account.quota.weekly?.periodMs ?? WEEK_MS);
+    if (cadence === 'monthly') return 'quota_management.pool_row_meter_monthly';
+    return cadence === 'daily'
+      ? 'quota_management.pool_row_meter_daily'
+      : 'quota_management.pool_row_meter';
+  };
 
   const rows: Row[] = accounts.map((account) => {
     const window = scopedWindow(account.quota, scope);
@@ -164,11 +191,10 @@ export function PoolAccountRows(props: PoolAccountRowsProps) {
         account,
         remaining,
         tone: 'held',
-        lead: t(
+        lead:
           kind === 'cooldown'
-            ? 'quota_management.pool_row_cooldown'
-            : 'quota_management.pool_row_five_hour'
-        ),
+            ? t('quota_management.pool_row_cooldown')
+            : shortLimit(account.quota.fiveHour),
         status: untilMs ? t('quota_management.pool_row_back', { time: when(untilMs) }) : '',
         rank: 2,
       };
@@ -247,14 +273,7 @@ export function PoolAccountRows(props: PoolAccountRowsProps) {
               <span
                 className={styles.meter}
                 role="meter"
-                aria-label={t(
-                  scope === 'fable'
-                    ? 'quota_management.pool_row_meter_fable'
-                    : scope === 'third_party'
-                      ? 'quota_management.pool_row_meter_third_party'
-                      : 'quota_management.pool_row_meter',
-                  { name: label.text }
-                )}
+                aria-label={t(meterLabel(account), { name: label.text })}
                 aria-valuemin={0}
                 aria-valuemax={capacity}
                 aria-valuenow={Math.round(remaining ?? 0)}

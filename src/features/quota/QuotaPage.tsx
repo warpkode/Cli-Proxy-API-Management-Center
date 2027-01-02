@@ -32,7 +32,7 @@ import { LoginAttention } from './components/LoginAttention';
 import { PoolCard } from './components/PoolCard';
 import { PoolControls } from './components/PoolControls';
 import { ResetsCard } from './components/ResetsCard';
-import { QUOTA_TAB_ORDER, type QuotaTabId } from './constants';
+import { QUOTA_PINNED_TABS, QUOTA_TAB_ORDER, type QuotaTabId } from './constants';
 import { buildTabCounts, classifyQuotaFiles, filterEntriesByTab } from './logic';
 import { buildPoolAccounts, hasQuotaData, type PoolAccount } from './pool/accounts';
 import { formatShortDate } from './pool/format';
@@ -101,7 +101,9 @@ export function QuotaPage() {
   const visibleTabs = useMemo(
     () => [
       'all',
-      ...QUOTA_TAB_ORDER.filter((type) => isPoolProvider(type) || (tabCounts[type] ?? 0) > 0),
+      ...QUOTA_TAB_ORDER.filter(
+        (type) => QUOTA_PINNED_TABS.has(type) || (tabCounts[type] ?? 0) > 0
+      ),
     ],
     [tabCounts]
   );

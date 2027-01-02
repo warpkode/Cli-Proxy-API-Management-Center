@@ -7,7 +7,8 @@
  * line" and the pool view shows the projection only.
  *
  * Wire format (epoch seconds, `w` = weekly, `f` = 5-hour, `wf` = Claude Fable meter,
- * `w3p`/`f3p` = Antigravity Claude & GPT weekly/5-hour, 0..100):
+ * `w3p`/`f3p` = Antigravity Claude & GPT weekly/5-hour, 0..100). A window of another
+ * length, such as a monthly `w` or a daily `f`, carries it in `len` (seconds):
  * `{ version: 1, interval, updated, samples: [{ t, a: [{ id, p, on, w, f, wf?, w3p?, f3p?, seen, src, plan? }] }] }`
  * Optional windows are absent in older samples and on providers that do not report them.
  */
@@ -25,9 +26,13 @@ const readWindow = (value: unknown): HistoryWindow | null => {
   if (!isRecord(value)) return null;
   const used = typeof value.used === 'number' ? value.used : Number(value.used);
   if (!Number.isFinite(used)) return null;
+  const lengthSeconds = typeof value.len === 'number' ? value.len : NaN;
   return {
     used: Math.min(100, Math.max(0, used)),
     resetAtMs: readInstantMs(value.reset as number | string | undefined),
+    ...(lengthSeconds > 0 && Number.isFinite(lengthSeconds)
+      ? { periodMs: lengthSeconds * 1000 }
+      : {}),
   };
 };
 
